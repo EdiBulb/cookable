@@ -4,6 +4,8 @@ import { findRecipe } from '../data/recipes'
 import { searchCatalog } from '../data/catalog'
 import { normalize } from '../lib/recommend'
 import { defaultCustomName } from '../lib/custom'
+import { parseMulti } from '../lib/cartInput'
+import { MultiAddRow } from '../components/MultiAddRow'
 import { customId, removeOverride, saveOverride, useOverrides } from '../store/custom'
 import { MinusCircleIcon, PlusIcon } from '../components/icons'
 import { BottomSheet } from '../components/BottomSheet'
@@ -33,24 +35,26 @@ export function CustomRecipeScreen() {
   }
 
   const baseNames = new Set(base.ingredients.map((i) => i.name))
+  /** 지금 레시피에 들어 있는 재료 (뺀 것 제외) */
+  const activeNames = new Set([...base.ingredients.map((i) => i.name).filter((n) => !remove.includes(n)), ...add.map((a) => a.name)])
   const taken = new Set([...base.ingredients.map((i) => i.name), ...add.map((a) => a.name)])
   const suggestions = searchCatalog(draft, 5, normalize).filter((c) => !taken.has(c.name))
 
   const toggleRemove = (n: string) =>
     setRemove((r) => (r.includes(n) ? r.filter((x) => x !== n) : [...r, n]))
 
-  const addIngredient = (raw: string) => {
-    const n = raw.trim()
+  /** 쉼표로 여러 개를 적어도 한 번에. 기본 레시피에 있던 재료를 다시 적으면 "뺀 재료"를 되살린다 */
+  const addIngredients = (raws: string[]) => {
     setDraft('')
-    if (!n) return
-    // 기본 레시피에 있던 재료를 다시 적으면 "뺀 재료"를 되살린다
-    if (baseNames.has(n)) {
-      setRemove((r) => r.filter((x) => x !== n))
-      return
-    }
-    if (add.some((a) => a.name === n)) return
-    setAdd((a) => [...a, { name: n, amount: '' }])
+    const names = [...new Set(raws.map((r) => r.trim()).filter(Boolean))]
+    const revive = names.filter((n) => baseNames.has(n))
+    const fresh = names.filter((n) => !baseNames.has(n) && !add.some((a) => a.name === n))
+    if (revive.length) setRemove((r) => r.filter((x) => !revive.includes(x)))
+    if (fresh.length) setAdd((a) => [...a, ...fresh.map((n) => ({ name: n, amount: '' }))])
   }
+  const addIngredient = (raw: string) => addIngredients([raw])
+  const multi = parseMulti(draft)
+
 
   const save = () => {
     const ov = { baseId: base.id, name: name.trim(), remove, add: add.filter((a) => a.name.trim()), note: note.trim(), updatedAt: Date.now() }
@@ -155,6 +159,7 @@ export function CustomRecipeScreen() {
               style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}
               onSubmit={(e) => {
                 e.preventDefault()
+                if (multi.length > 0) return addIngredients(multi.map((t) => t.name))
                 const exact = suggestions.find((c) => c.name === draft.trim() || c.name === normalize(draft))
                 addIngredient(exact ? exact.name : draft)
               }}
@@ -163,7 +168,7 @@ export function CustomRecipeScreen() {
                 <PlusIcon size={18} style={{ color: 'var(--brand)', flex: 'none' }} />
                 <input
                   aria-label="재료 추가"
-                  placeholder="재료 추가 (예: 스팸, 치즈)"
+                  placeholder="재료 추가 (쉼표로 여러 개: 스팸, 치즈)"
                   autoComplete="off"
                   enterKeyHint="done"
                   value={draft}
@@ -171,7 +176,12 @@ export function CustomRecipeScreen() {
                   style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 15, color: 'var(--ink)', outline: 'none' }}
                 />
               </div>
-              {draft.trim() && (
+              {multi.length > 0 && (
+                <div className="suggest" style={{ marginTop: 0 }}>
+                  <MultiAddRow tokens={multi} taken={activeNames} onAdd={() => addIngredients(multi.map((t) => t.name))} />
+                </div>
+              )}
+              {draft.trim() && multi.length === 0 && (
                 <div className="suggest" style={{ marginTop: 0 }}>
                   {suggestions.map((c) => (
                     <button key={c.name} type="button" className="suggest-row" onClick={() => addIngredient(c.name)}>

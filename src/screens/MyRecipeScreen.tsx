@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { MyRecipe, RecipeType } from '../types'
 import { searchCatalog } from '../data/catalog'
 import { normalize } from '../lib/recommend'
-import { catalogMatch } from '../lib/cartInput'
+import { catalogMatch, parseMulti } from '../lib/cartInput'
+import { MultiAddRow } from '../components/MultiAddRow'
 import { parseSteps } from '../lib/custom'
 import { getMyRecipe, newMyRecipeId, removeMyRecipe, saveMyRecipe } from '../store/custom'
 import { MinusCircleIcon, PlusIcon } from '../components/icons'
@@ -44,14 +45,17 @@ export function MyRecipeScreen() {
   /** 재료를 추가해도 키패드가 내려가지 않게 */
   const holdFocus = (e: { preventDefault: () => void }) => e.preventDefault()
 
-  const addIngredient = (raw: string) => {
-    const n = raw.trim()
+  /** 쉼표로 여러 개를 적어도 한 번에 (이미 있는 재료·중복은 건너뜀) */
+  const addIngredients = (raws: string[]) => {
     setDraft('')
     draftRef.current?.focus({ preventScroll: true })
-    if (!n || taken.has(n)) return
-    setIngredients((list) => [...list, { name: n, amount: '' }])
+    const fresh = [...new Set(raws.map((r) => r.trim()).filter((n) => n && !taken.has(n)))]
+    if (fresh.length === 0) return
+    setIngredients((list) => [...list, ...fresh.map((n) => ({ name: n, amount: '' }))])
     setError(null)
   }
+  const addIngredient = (raw: string) => addIngredients([raw])
+  const multi = parseMulti(draft)
 
   const save = () => {
     if (!name.trim()) return setError('레시피 이름을 적어 주세요')
@@ -163,7 +167,8 @@ export function MyRecipeScreen() {
               style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}
               onSubmit={(e) => {
                 e.preventDefault()
-                addIngredient(catalogMatch(draft) ?? draft)
+                if (multi.length > 0) addIngredients(multi.map((t) => t.name))
+                else addIngredient(catalogMatch(draft) ?? draft)
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', borderRadius: 10, background: 'var(--bg)' }}>
@@ -171,7 +176,7 @@ export function MyRecipeScreen() {
                 <input
                   ref={draftRef}
                   aria-label="재료 추가"
-                  placeholder="재료 추가 (예: 김치, 우동면)"
+                  placeholder="재료 추가 (쉼표로 여러 개: 김치, 우동면)"
                   autoComplete="off"
                   enterKeyHint="enter"
                   value={draft}
@@ -179,7 +184,12 @@ export function MyRecipeScreen() {
                   style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 15, color: 'var(--ink)', outline: 'none' }}
                 />
               </div>
-              {draft.trim() && (
+              {multi.length > 0 && (
+                <div className="suggest" style={{ marginTop: 0 }}>
+                  <MultiAddRow tokens={multi} taken={taken} onAdd={() => addIngredients(multi.map((t) => t.name))} holdFocus={holdFocus} />
+                </div>
+              )}
+              {draft.trim() && multi.length === 0 && (
                 <div className="suggest" style={{ marginTop: 0 }}>
                   {suggestions.map((c) => (
                     <button key={c.name} type="button" className="suggest-row" onPointerDown={holdFocus} onMouseDown={holdFocus} onClick={() => addIngredient(c.name)}>
@@ -261,3 +271,4 @@ export function MyRecipeScreen() {
     </main>
   )
 }
+
