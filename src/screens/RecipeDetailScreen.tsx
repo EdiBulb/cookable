@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { track } from '../lib/analytics'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Level } from '../types'
 import { findRecipe } from '../data/recipes'
 import { STAPLES, normalize } from '../lib/recommend'
@@ -10,7 +10,10 @@ import { LevelPicker } from '../components/level'
 import { BackIcon, CheckIcon, PencilIcon, PlayIcon } from '../components/icons'
 import { useOverrides, useRecipes } from '../store/custom'
 import { isUrl } from '../lib/custom'
-import { recordCook } from '../store/history'
+import { getLogs, recordCook } from '../store/history'
+import { cookResult, lookupFrom, type CookResult } from '../lib/progress'
+import { urgentItems } from '../lib/expiry'
+import { CookDone } from '../components/CookDone'
 import { addWish, completeWish, removeWish, useWishes } from '../store/wish'
 import { blockedBy } from '../lib/diet'
 import { recipePhoto } from '../components/RecipeThumb'
@@ -29,6 +32,8 @@ export function RecipeDetailScreen() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [draft, setDraft] = useState<Record<string, Level>>({})
   const [saved, setSaved] = useState(false)
+  const [done, setDone] = useState<{ result: CookResult; updated: boolean } | null>(null)
+  const navigate = useNavigate()
   const diet = useDiet()
   const wishes = useWishes()
   const wished = recipe ? wishes.find((w) => w.recipeId === recipe.id || w.name === recipe.name) : undefined
@@ -66,21 +71,36 @@ export function RecipeDetailScreen() {
     setSaved(false)
     setSheetOpen(true)
   }
-  const save = () => {
-    for (const u of used) {
-      const next = draft[u.name]
-      if (next !== undefined && next !== u.level) dispatch({ type: 'setLevel', name: u.name, level: next })
-    }
+  /** 요리를 기록하고 완료 화면을 띄운다 (남은 양을 고쳤으면 그것도 저장) */
+  const finish = () => {
+    const changed = used.filter((u) => draft[u.name] !== undefined && draft[u.name] !== u.level)
+    for (const u of changed) dispatch({ type: 'setLevel', name: u.name, level: draft[u.name] })
+    // 먼저 먹어야 하는 재료를 이 요리에 썼으면 숙련도에 더해 준다
+    const urgent = new Set(urgentItems(state.fridge).map((u) => u.name))
+    const rescued = used.filter((u) => urgent.has(u.name)).length
+    const before = getLogs()
+    const log = recordCook(recipe, Date.now(), {
+      menu: recipe.baseId ?? recipe.id,
+      difficulty: recipe.difficulty,
+      custom: recipe.custom || undefined,
+      rescued: rescued || undefined,
+    })
+    const result = cookResult(before, log, lookupFrom(all))
     track('cook_done', {
       recipe: recipe.name,
-      changed: used.filter((u) => draft[u.name] !== undefined && draft[u.name] !== u.level).length,
+      changed: changed.length,
       ingredients: used.length,
       custom: Boolean(recipe.custom),
+      xp: result.gain.total,
+      counted: result.gain.counted,
+      grade: result.gradeAfter,
+      grade_up: result.gradeAfter > result.gradeBefore,
+      mastery: result.masteryAfter,
     })
-    recordCook(recipe)
     completeWish(recipe)
     setSheetOpen(false)
     setSaved(true)
+    setDone({ result, updated: changed.length > 0 })
   }
 
   return (
@@ -283,9 +303,10 @@ export function RecipeDetailScreen() {
       </div>
 
       <div className="bottom-bar">
-        {saved && <p className="note-good" style={{ marginBottom: 10 }}>남은 양을 업데이트했어요. 맛있게 드세요!</p>}
-        <button type="button" className="btn" onClick={openSheet} disabled={used.length === 0}>
-          {used.length === 0 ? '냉장고에 있는 재료가 없어요' : '요리 끝! 쓴 재료 체크하기'}
+        {saved && <p className="note-good" style={{ marginBottom: 10 }}>해먹은 요리에 기록했어요. 맛있게 드세요!</p>}
+        {/* 냉장고에 있는 재료가 없으면 체크할 게 없으니 바로 기록 */}
+        <button type="button" className="btn" onClick={used.length === 0 ? finish : openSheet}>
+          {used.length === 0 ? '요리 끝!' : '요리 끝! 쓴 재료 체크하기'}
         </button>
       </div>
 
@@ -306,10 +327,20 @@ export function RecipeDetailScreen() {
               />
             </div>
           ))}
-          <button type="button" className="btn" onClick={save}>
+          <button type="button" className="btn" onClick={finish}>
             저장하기
           </button>
         </BottomSheet>
+      )}
+
+      {done && (
+        <CookDone
+          name={recipe.name}
+          result={done.result}
+          updated={done.updated}
+          onHome={() => navigate('/')}
+          onClose={() => setDone(null)}
+        />
       )}
     </main>
   )

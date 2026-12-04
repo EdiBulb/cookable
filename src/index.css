@@ -477,3 +477,42 @@ a { color: var(--brand); }
 .edit-textarea { height: auto; min-height: 140px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
 .danger-link { align-self: flex-start; padding: 8px 0; border: 0; background: none; font-family: inherit; font-size: 14px; font-weight: 600; color: #b42318; }
 .new-recipe-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 14px; border: 1.5px dashed var(--brand); background: var(--surface); color: var(--brand); font-family: inherit; font-size: 15px; font-weight: 700; text-decoration: none; }
+
+/* 요리 완료 화면 ("요리 끝!"을 저장한 뒤) */
+.cook-done { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; animation: cdIn 0.22s ease-out both; }
+.cook-done-inner { min-height: 100%; max-width: 480px; margin: 0 auto; padding: calc(36px + env(safe-area-inset-top)) 22px 0; display: flex; flex-direction: column; align-items: center; }
+.cd-stage { position: relative; width: 220px; height: 210px; margin-top: 8px; display: flex; align-items: center; justify-content: center; }
+.cd-glow { position: absolute; inset: 14px 19px; border-radius: 50%; background: var(--brand-soft); animation: cdPop 0.45s 0.1s both; }
+.cd-spark { position: absolute; width: 10px; height: 10px; animation: cdPop 0.4s both; }
+.cd-chef { position: relative; width: 144px; height: auto; image-rendering: pixelated; animation: cdHop 0.9s 0.2s both; }
+.cd-title { margin: 10px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; text-align: center; line-height: 1.3; word-break: keep-all; }
+.cd-sub { margin: 8px 0 0; font-size: 14px; color: var(--ink-2); text-align: center; line-height: 1.5; word-break: keep-all; }
+.cd-xp { margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.cd-xp strong { padding: 5px 14px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 15px; font-weight: 700; }
+.cd-xp span { font-size: 12.5px; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+.cd-card { width: 100%; margin-top: 14px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.cd-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; }
+.cd-stars { margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+.cd-star { fill: none; stroke: #b9c6bf; }
+.cd-star--on { fill: #f2b632; stroke: #c98a06; }
+.cd-master { margin-left: 6px; padding: 4px 10px; border-radius: 999px; border: 1.5px dashed #b9c6bf; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.cd-master--on { border: 1.5px solid #c98a06; background: #f2b632; color: #4a3200; }
+.cd-star--new { animation: cdStar 0.55s 1.1s both; }
+.cd-bar { margin-top: 12px; height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.cd-bar span { display: block; height: 100%; border-radius: 6px; background: var(--brand); width: var(--to); animation: cdBar 0.8s 1.15s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.cd-note { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.cd-note b { color: var(--ink); }
+/* 작은 화면에서도 "홈으로"가 늘 보이게 아래에 붙인다 */
+.cd-actions { position: sticky; bottom: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
+.cd-ghost { height: 44px; border: 0; background: transparent; color: var(--brand); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cd-rise { animation: cdRise 0.4s both; }
+.cd-actions.cd-rise { animation-name: cdIn; }
+@keyframes cdIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cdRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cdPop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes cdHop { 0% { transform: translateY(28px) scale(0.7); opacity: 0; } 35% { transform: translateY(-20px) scale(1.04); opacity: 1; } 55% { transform: translateY(0); } 72% { transform: translateY(-8px); } 100% { transform: none; } }
+@keyframes cdStar { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.35); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes cdBar { from { width: var(--from); } to { width: var(--to); } }
+@media (prefers-reduced-motion: reduce) {
+  .cook-done, .cook-done * { animation: none !important; }
+}

@@ -45,8 +45,17 @@ function emit(next: CookLog[]) {
 
 if (IS_DEMO && DEMO_FRESH) emit(logs)
 
-export function recordCook(recipe: Pick<Recipe, 'id' | 'name'>, at = Date.now()): void {
-  emit([{ id: `${at}-${recipe.id}`, recipeId: recipe.id, name: recipe.name, at }, ...logs].slice(0, 500))
+type CookExtra = Pick<CookLog, 'menu' | 'difficulty' | 'custom' | 'rescued'>
+
+export function recordCook(recipe: Pick<Recipe, 'id' | 'name'>, at = Date.now(), extra: CookExtra = {}): CookLog {
+  const log: CookLog = { id: `${at}-${recipe.id}`, recipeId: recipe.id, name: recipe.name, at, ...extra }
+  emit([log, ...logs].slice(0, 500))
+  return log
+}
+
+/** 지금 기록 (화면 밖 계산용) */
+export function getLogs(): CookLog[] {
+  return logs
 }
 
 function subscribe(l: () => void) {

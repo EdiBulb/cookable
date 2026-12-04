@@ -88,6 +88,13 @@ export interface CookLog {
   recipeId: string
   name: string
   at: number
+  /** 숙련도를 합산할 메뉴 (나만의 레시피면 원래 레시피 id). 예전 기록엔 없음 */
+  menu?: string
+  difficulty?: Recipe['difficulty']
+  /** 나만의 레시피로 요리했는지 */
+  custom?: boolean
+  /** 이 요리로 쓴 "먼저 먹어야 하는 재료" 개수 */
+  rescued?: number
 }
 
 /** 나만의 레시피: 기본 레시피와 다른 부분만 저장 → 기본 레시피를 고쳐도 같이 반영됨 */
