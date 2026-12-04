@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { track } from '../lib/analytics'
 import { Link } from 'react-router-dom'
 import { useRecipes } from '../store/custom'
@@ -15,6 +15,9 @@ import { useDiet } from '../store/diet'
 import { EmptyFridgeButton } from '../components/EmptyFridge'
 import { WishList } from '../components/WishList'
 import { useWishes } from '../store/wish'
+import { TodayPick } from '../components/TodayPick'
+import { demoteRecent, type PickContext } from '../lib/pick'
+import { lookupFrom } from '../lib/progress'
 
 /** 레시피 카드 한 장: 부족한 재료가 있으면 바로 장바구니에 담을 수 있다 */
 function RecipeCard({ match, blocked = [] }: { match: Match; blocked?: string[] }) {
@@ -184,8 +187,9 @@ export function RecipesScreen() {
   const history = useHistory()
   const wishes = useWishes()
   const [view, setViewState] = useState<RecipeView>(readView)
-  // 바로 만들 수 있는 요리가 많으면 몇 개만 먼저 보여 주고 "더보기" (아래 "하나만 더 사면 돼요"가 묻히지 않게)
+  // 추천 1개를 먼저 보여 주고, 전체 목록은 접어 둔다 (고르는 부담 줄이기)
   const [showAllCook, setShowAllCook] = useState(false)
+  const listRef = useRef<HTMLElement>(null)
   const [showAllMore, setShowAllMore] = useState(false)
   const previewCount = view === 'tile' ? 6 : 5 // 타일은 3열이라 두 줄을 꽉 채우는 6개
   const setView = (v: RecipeView) => {
@@ -220,7 +224,17 @@ export function RecipesScreen() {
       (!light || isLight(r)) &&
       (!mild || isMild(r)),
   )
-  const { canCook, oneMore } = recommend(pool, state.fridge)
+  const { canCook: canCookRaw, oneMore } = recommend(pool, state.fridge)
+  // 추천·목록 순서에 해먹은 기록과 해볼 요리를 반영 (최근 3일 안에 먹은 건 뒤로)
+  const pickCtx: PickContext = useMemo(() => ({ logs: history, wishes, lookup: lookupFrom(recipes) }), [history, wishes, recipes])
+  const canCook = demoteRecent(canCookRaw, pickCtx)
+  const filtering = type !== 'all' || light || mild
+  // 바로 만들 수 있는 요리가 3개 이상이면 "하나만 더 사면 돼요"는 한 줄로 접어 둔다
+  const foldMore = canCook.length >= 3
+  const openAll = () => {
+    setShowAllCook(true)
+    window.setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
   // 검색은 숨기지 않고, 식단에 안 맞는 건 이유와 함께 맨 아래로
   const found = searchRecipes(recipes, state.fridge, q).map((m) => ({ m, blocked: blockedBy(m.recipe, diet) }))
   const results = [...found.filter((x) => x.blocked.length === 0), ...found.filter((x) => x.blocked.length > 0)]
@@ -315,6 +329,7 @@ export function RecipesScreen() {
         </div>
       ) : (
         <>
+          {mode === 'all' && canCook.length > 0 && <TodayPick key={`${type}-${light}-${mild}`} canCook={canCook} ctx={pickCtx} onShowAll={openAll} />}
           {eatFirst.length > 0 && (
             <section className="eat-first" aria-label="먼저 먹어야 할 재료">
               <p className="eat-first-title">먼저 먹어야 해요</p>
@@ -350,44 +365,49 @@ export function RecipesScreen() {
             <button type="button" className="pill pill--mine" aria-pressed={mode === 'wish'} onClick={() => toggleMode('wish')}>
               해볼 요리{wishes.length > 0 ? ` ${wishes.length}` : ''}
             </button>
-            <span className="pill-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="pill"
-              aria-pressed={light}
-              onClick={() => {
-                setLight((v) => !v)
-                track('recipe_filter', { type: 'light', on: !light })
-              }}
-            >
-              가벼운 메뉴
-            </button>
-            <button
-              type="button"
-              className="pill"
-              aria-pressed={mild}
-              onClick={() => {
-                setMild((v) => !v)
-                track('recipe_filter', { type: 'mild', on: !mild })
-              }}
-            >
-              안 매운 메뉴
-            </button>
-            <span className="pill-sep" aria-hidden="true" />
-            {(['all', ...TYPES] as const).map((t) => (
+            {/* 종류·가벼운 메뉴 칩은 목록을 펼쳤을 때만 (추천만 보는 동안엔 고를 게 적게) */}
+            {(mode !== 'all' || showAllCook || filtering || canCook.length === 0) && (
+              <>
+              <span className="pill-sep" aria-hidden="true" />
               <button
-                key={t}
                 type="button"
                 className="pill"
-                aria-pressed={type === t}
+                aria-pressed={light}
                 onClick={() => {
-                  setType(t)
-                  track('recipe_filter', { type: t })
+                  setLight((v) => !v)
+                  track('recipe_filter', { type: 'light', on: !light })
                 }}
               >
-                {t === 'all' ? '전체' : t}
+                가벼운 메뉴
               </button>
-            ))}
+              <button
+                type="button"
+                className="pill"
+                aria-pressed={mild}
+                onClick={() => {
+                  setMild((v) => !v)
+                  track('recipe_filter', { type: 'mild', on: !mild })
+                }}
+              >
+                안 매운 메뉴
+              </button>
+              <span className="pill-sep" aria-hidden="true" />
+              {(['all', ...TYPES] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="pill"
+                  aria-pressed={type === t}
+                  onClick={() => {
+                    setType(t)
+                    track('recipe_filter', { type: t })
+                  }}
+                >
+                  {t === 'all' ? '전체' : t}
+                </button>
+              ))}
+              </>
+            )}
           </div>
           {mode === 'wish' ? (
             <WishList recipes={recipes} />
@@ -459,64 +479,91 @@ export function RecipesScreen() {
             </section>
           ) : (
             <>
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="section-head">
-              <h2 className="section-title">지금 바로 만들 수 있어요</h2>
-              <span className="count">{canCook.length}개</span>
-              <ViewToggle view={view} onChange={setView} />
-            </div>
-            {canCook.length === 0 ? (
+          {canCook.length === 0 ? (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="section-head">
+                <h2 className="section-title">지금 바로 만들 수 있어요</h2>
+                <span className="count">0개</span>
+              </div>
               <div className="empty-state">
                 <p>아직 재료가 다 갖춰진 요리가 없어요. 아래에서 하나만 더 사면 되는 요리를 확인해 보세요.</p>
               </div>
+            </section>
+          ) : !showAllCook ? (
+            canCook.length > 1 && (
+              <button
+                type="button"
+                className="fold-row"
+                aria-expanded={false}
+                onClick={() => {
+                  setShowAllCook(true)
+                  track('recipe_more', { open: true, total: canCook.length })
+                }}
+              >
+                지금 만들 수 있는 요리 모두 보기
+                <span className="count">{canCook.length}개</span>
+                <ChevronIcon style={{ flex: 'none', color: 'var(--muted)' }} />
+              </button>
+            )
+          ) : (
+            <section ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMarginTop: 12 }}>
+              <div className="section-head">
+                <h2 className="section-title">지금 바로 만들 수 있어요</h2>
+                <span className="count">{canCook.length}개</span>
+                <ViewToggle view={view} onChange={setView} />
+              </div>
+              <RecipeResults items={canCook.map((m) => ({ m }))} view={view} />
+              <button
+                type="button"
+                className="more-btn"
+                aria-expanded={true}
+                onClick={() => {
+                  setShowAllCook(false)
+                  track('recipe_more', { open: false, total: canCook.length })
+                }}
+              >
+                접기
+              </button>
+            </section>
+          )}
+
+          {oneMore.length > 0 &&
+            (foldMore && !showAllMore ? (
+              <button
+                type="button"
+                className="fold-row"
+                aria-expanded={false}
+                onClick={() => {
+                  setShowAllMore(true)
+                  track('recipe_more', { open: true, total: oneMore.length, section: 'one_more' })
+                }}
+              >
+                하나만 더 사면 돼요
+                <span className="count">{oneMore.length}개</span>
+                <ChevronIcon style={{ flex: 'none', color: 'var(--muted)' }} />
+              </button>
             ) : (
-              <>
-                <RecipeResults
-                  items={(showAllCook ? canCook : canCook.slice(0, previewCount)).map((m) => ({ m }))}
-                  view={view}
-                />
-                {canCook.length > previewCount && (
+              <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="section-head">
+                  <h2 className="section-title">하나만 더 사면 돼요</h2>
+                  <span className="count">{oneMore.length}개</span>
+                </div>
+                <RecipeResults items={(showAllMore ? oneMore : oneMore.slice(0, previewCount)).map((m) => ({ m }))} view={view} />
+                {(foldMore || oneMore.length > previewCount) && (
                   <button
                     type="button"
                     className="more-btn"
-                    aria-expanded={showAllCook}
+                    aria-expanded={showAllMore}
                     onClick={() => {
-                      setShowAllCook((v) => !v)
-                      track('recipe_more', { open: !showAllCook, total: canCook.length })
+                      setShowAllMore((v) => !v)
+                      track('recipe_more', { open: !showAllMore, total: oneMore.length, section: 'one_more' })
                     }}
                   >
-                    {showAllCook ? '접기' : `더보기 (${canCook.length - previewCount}개 더)`}
+                    {showAllMore ? '접기' : `더보기 (${oneMore.length - previewCount}개 더)`}
                   </button>
                 )}
-              </>
-            )}
-          </section>
-
-          {oneMore.length > 0 && (
-            <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="section-head">
-                <h2 className="section-title">하나만 더 사면 돼요</h2>
-                <span className="count">{oneMore.length}개</span>
-              </div>
-              <RecipeResults
-                items={(showAllMore ? oneMore : oneMore.slice(0, previewCount)).map((m) => ({ m }))}
-                view={view}
-              />
-              {oneMore.length > previewCount && (
-                <button
-                  type="button"
-                  className="more-btn"
-                  aria-expanded={showAllMore}
-                  onClick={() => {
-                    setShowAllMore((v) => !v)
-                    track('recipe_more', { open: !showAllMore, total: oneMore.length, section: 'one_more' })
-                  }}
-                >
-                  {showAllMore ? '접기' : `더보기 (${oneMore.length - previewCount}개 더)`}
-                </button>
-              )}
-            </section>
-          )}
+              </section>
+            ))}
             </>
           )}
         </>
