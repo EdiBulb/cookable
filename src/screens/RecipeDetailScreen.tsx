@@ -167,8 +167,8 @@ export function RecipeDetailScreen() {
             <h2 className="section-title" style={{ fontSize: 17 }}>
               재료
             </h2>
-            <span className="count" style={{ color: missingCount ? '#b4531a' : 'var(--good)', fontWeight: 700 }}>
-              {missingCount ? `${missingCount}개 부족해요` : '모두 있어요'}
+            <span className="count" style={{ color: recipe.ingredients.length === 0 ? 'var(--muted)' : missingCount ? '#b4531a' : 'var(--good)', fontWeight: 700 }}>
+              {recipe.ingredients.length === 0 ? '아직 안 적었어요' : missingCount ? `${missingCount}개 부족해요` : '모두 있어요'}
             </span>
             <Link
               to={recipe.created ? `/my-recipe/${recipe.id}` : recipe.custom ? `/recipes/${recipe.baseId}/edit` : myVersion ? `/recipes/${myVersion.id}` : `/recipes/${id}/edit`}

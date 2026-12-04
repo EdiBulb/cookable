@@ -118,7 +118,8 @@ export function recommend(recipes: Recipe[], fridge: FridgeItem[], now = Date.no
     if (!prev || u.days < prev.days) urgent.set(key, u)
   }
 
-  const matches = recipes.map((r) => {
+  // 재료를 아직 안 적은 레시피(링크만 저장해 둔 것)는 "만들 수 있어요"로 추천하지 않는다
+  const matches = recipes.filter((r) => r.ingredients.length > 0).map((r) => {
     const m = matchRecipe(r, owned)
     const uses = m.needed
       .filter((n) => urgent.has(n))

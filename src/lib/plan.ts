@@ -168,7 +168,7 @@ function run({ existing, recipes, fridge, ctx, dates, meals, mode, replan, targe
     const out: Candidate[] = []
     for (const recipe of recipes) {
       const menu = menuOf(recipe)
-      if (usedMenus.has(menu)) continue
+      if (usedMenus.has(menu) || recipe.ingredients.length === 0) continue
       if (i <= 1 && past.recent.has(menu)) continue
       if (meal === 'breakfast' && recipe.minutes > 15) continue
       const needs = needsOf(recipe)

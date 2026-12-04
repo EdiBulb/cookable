@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
+import { clearShared, peekShared } from '../lib/share'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { MyRecipe, RecipeType } from '../types'
 import { searchCatalog } from '../data/catalog'
@@ -18,14 +19,17 @@ export function MyRecipeScreen() {
   const { id = 'new' } = useParams()
   const navigate = useNavigate()
   const existing = id === 'new' ? undefined : getMyRecipe(id)
+  // 유튜브 등에서 "공유"로 들어온 링크 (새로 만들 때만)
+  const [shared] = useState(() => (id === 'new' ? peekShared() : null))
+  useEffect(() => clearShared(), [])
 
-  const [name, setName] = useState(existing?.name ?? '')
+  const [name, setName] = useState(existing?.name ?? shared?.title ?? '')
   const [type, setType] = useState<RecipeType>(existing?.type ?? '볶음·구이')
   const [minutes, setMinutes] = useState(String(existing?.minutes ?? 15))
   const [servings, setServings] = useState(String(existing?.servings ?? 1))
   const [ingredients, setIngredients] = useState<{ name: string; amount: string }[]>(existing?.ingredients ?? [])
   const [steps, setSteps] = useState((existing?.steps ?? []).join('\n'))
-  const [note, setNote] = useState(existing?.note ?? '')
+  const [note, setNote] = useState(existing?.note ?? shared?.link ?? '')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -59,7 +63,8 @@ export function MyRecipeScreen() {
 
   const save = () => {
     if (!name.trim()) return setError('레시피 이름을 적어 주세요')
-    if (ingredients.length === 0) return setError('재료를 하나 이상 넣어 주세요')
+    // 영상 링크나 메모만 먼저 저장해 두고 재료는 나중에 적어도 된다
+    if (ingredients.length === 0 && !note.trim()) return setError('재료를 하나 이상 넣어 주세요')
     const now = Date.now()
     const recipe: MyRecipe = {
       id: existing?.id ?? newMyRecipeId(),
@@ -91,6 +96,11 @@ export function MyRecipeScreen() {
       </header>
 
       <div className="screen" style={{ paddingTop: 18, gap: 20 }}>
+        {shared && (
+          <p className="note-good" style={{ textAlign: 'left' }}>
+            공유한 링크를 아래 "참고한 영상 · 메모"에 넣어 뒀어요. 이름만 확인하고 저장해도 되고, 재료는 나중에 적어도 돼요.
+          </p>
+        )}
         {error && (
           <p className="account-error" role="alert" style={{ margin: 0 }}>
             {error}

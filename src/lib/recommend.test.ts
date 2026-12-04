@@ -84,3 +84,12 @@ describe('searchRecipes', () => {
     expect(searchRecipes(RECIPES, fridge, '  ')).toEqual([])
   })
 })
+
+describe('재료를 안 적은 레시피', () => {
+  it('링크만 저장해 둔 레시피는 추천에 넣지 않는다', () => {
+    const empty = { id: 'link-only', name: '쇼츠에서 본 요리', type: '반찬' as const, minutes: 15, difficulty: '쉬움' as const, servings: 1, ingredients: [], steps: [] }
+    const r = recommend([empty], [])
+    expect(r.canCook).toEqual([])
+    expect(r.oneMore).toEqual([])
+  })
+})

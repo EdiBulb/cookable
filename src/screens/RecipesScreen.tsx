@@ -56,7 +56,9 @@ function RecipeCard({ match, blocked = [] }: { match: Match; blocked?: string[] 
           <p className="recipe-meta">
             {recipe.type} · {recipe.minutes}분 · {recipe.difficulty}
           </p>
-          {ready ? (
+          {recipe.ingredients.length === 0 ? (
+            <p className="recipe-meta">재료를 아직 안 적었어요</p>
+          ) : ready ? (
             <p className="recipe-uses">{needed.join(' · ')}</p>
           ) : (
             <p className="recipe-meta">
@@ -110,8 +112,8 @@ function RecipeTile({ match, blocked = [] }: { match: Match; blocked?: string[] 
       <span className="tile-photo-wrap">
         <RecipeThumb recipe={recipe} className="tile-photo" fullName />
         {!isBlocked && (
-          <span className="tile-badge" data-ready={ready}>
-            {ready ? '바로 가능' : `${missing.length}개 부족`}
+          <span className="tile-badge" data-ready={ready && recipe.ingredients.length > 0}>
+            {recipe.ingredients.length === 0 ? '재료 안 적음' : ready ? '바로 가능' : `${missing.length}개 부족`}
           </span>
         )}
         {recipe.custom && (
