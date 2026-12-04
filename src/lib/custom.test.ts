@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findRecipe } from '../data/recipes'
-import { applyOverride, isEmptyOverride, isUrl } from './custom'
+import { applyOverride, isEmptyOverride, isUrl, myToRecipe, parseSteps } from './custom'
 import { recommend } from './recommend'
 import { isLight } from './diet'
 import type { FridgeItem, RecipeOverride } from '../types'
@@ -36,5 +36,41 @@ describe('나만의 레시피', () => {
   it('이름을 바꿔도 가벼운 메뉴 판단은 기본 레시피 기준', () => {
     const soup = findRecipe('egg-soup')!
     expect(isLight(applyOverride(soup, ov({ baseId: soup.id, name: '내 계란국' })))).toBe(isLight(soup))
+  })
+})
+
+describe('직접 만든 나만의 레시피', () => {
+  const my = {
+    id: 'mine-1',
+    name: '  김치 우동 ',
+    type: '면' as const,
+    minutes: 0,
+    servings: 2,
+    ingredients: [
+      { name: '우동면', amount: ' 1봉 ' },
+      { name: ' ', amount: '' },
+      { name: '우동면', amount: '중복' },
+      { name: '김치', amount: '' },
+    ],
+    steps: ['데쳐요', '  ', '볶아요'],
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  it('앱 레시피로 바꿀 때 빈 재료·중복·빈 단계는 빼고 기본값을 채운다', () => {
+    const r = myToRecipe(my)
+    expect(r.name).toBe('김치 우동')
+    expect(r.ingredients).toEqual([
+      { name: '우동면', amount: '1봉' },
+      { name: '김치', amount: '' },
+    ])
+    expect(r.steps).toEqual(['데쳐요', '볶아요'])
+    expect(r.minutes).toBe(15)
+    expect(r).toMatchObject({ custom: true, created: true, servings: 2 })
+    expect(r.baseId).toBeUndefined()
+  })
+
+  it('만드는 법은 한 줄에 한 단계, 앞 번호는 뗀다', () => {
+    expect(parseSteps('1. 데쳐요\n\n2) 볶아요\n 간 맞추기 ')).toEqual(['데쳐요', '볶아요', '간 맞추기'])
   })
 })

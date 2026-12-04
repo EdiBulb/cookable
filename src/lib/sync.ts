@@ -13,6 +13,7 @@ import { track } from './analytics'
 export const SYNC_KEYS = [
   'cookable:kitchen:v1',
   'cookable:custom:v1',
+  'cookable:mine:v1',
   'cookable:history:v1',
   'cookable:wish:v1',
   'cookable:diet:v1',
@@ -50,6 +51,8 @@ export function hasMeaningfulData(snap: Snapshot): boolean {
   }
   const kitchen = parse('cookable:kitchen:v1') as { fridge?: unknown[]; cart?: unknown[] } | null
   if (kitchen && ((kitchen.fridge?.length ?? 0) > 0 || (kitchen.cart?.length ?? 0) > 0)) return true
+  const created = parse('cookable:mine:v1')
+  if (Array.isArray(created) && created.length > 0) return true
   const custom = parse('cookable:custom:v1')
   if (custom && typeof custom === 'object' && Object.keys(custom).length > 0) return true
   for (const k of ['cookable:history:v1', 'cookable:wish:v1']) {

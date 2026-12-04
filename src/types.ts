@@ -62,6 +62,24 @@ export interface Recipe {
   custom?: boolean
   /** 나만의 레시피의 원래 레시피 id (사진도 이걸로) */
   baseId?: string
+  /** 처음부터 직접 만든 나만의 레시피면 true (원래 레시피가 없음) */
+  created?: boolean
+  /** 나만의 레시피 메모나 참고 영상 링크 */
+  note?: string
+}
+
+/** 처음부터 직접 만든 나만의 레시피 (저장 형태) */
+export interface MyRecipe {
+  id: string
+  name: string
+  type: RecipeType
+  minutes: number
+  servings: number
+  ingredients: { name: string; amount: string }[]
+  steps: string[]
+  note?: string
+  createdAt: number
+  updatedAt: number
 }
 
 /** 해먹은 요리 기록 한 건 */

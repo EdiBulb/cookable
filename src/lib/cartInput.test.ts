@@ -6,6 +6,7 @@ describe('장바구니 직접 추가', () => {
     expect(catalogMatch('양파')).toBe('양파')
     expect(catalogMatch('달걀')).toBe('계란')
     expect(catalogMatch('휴지')).toBeUndefined()
+    expect(catalogMatch('즉석밥')).toBe('즉석밥')
   })
 
   it('쉼표가 없으면 여러 개 모드가 아니다', () => {

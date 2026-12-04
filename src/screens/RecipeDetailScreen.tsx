@@ -136,12 +136,12 @@ export function RecipeDetailScreen() {
               {missingCount ? `${missingCount}개 부족해요` : '모두 있어요'}
             </span>
             <Link
-              to={recipe.custom ? `/recipes/${recipe.baseId}/edit` : myVersion ? `/recipes/${myVersion.id}` : `/recipes/${id}/edit`}
+              to={recipe.created ? `/my-recipe/${recipe.id}` : recipe.custom ? `/recipes/${recipe.baseId}/edit` : myVersion ? `/recipes/${myVersion.id}` : `/recipes/${id}/edit`}
               className="custom-entry"
               style={{ marginLeft: 'auto' }}
             >
               <PencilIcon size={16} />
-              {recipe.custom ? '다시 고치기' : myVersion ? '나만의 레시피 보기' : '나만의 레시피 만들기'}
+              {recipe.created ? '고치기' : recipe.custom ? '다시 고치기' : myVersion ? '나만의 레시피 보기' : '나만의 레시피 만들기'}
             </Link>
           </div>
           <div className="card">
@@ -156,7 +156,7 @@ export function RecipeDetailScreen() {
                 )}
                 <span>
                   {ing.name}
-                  {recipe.custom && !base?.ingredients.some((b) => b.name === ing.name) && (
+                  {recipe.custom && !recipe.created && !base?.ingredients.some((b) => b.name === ing.name) && (
                     <span className="added-tag">내가 추가</span>
                   )}
                   {!ing.has && (
@@ -207,7 +207,7 @@ export function RecipeDetailScreen() {
             원래 레시피에서 뺀 재료: {override.remove.join(', ')}
           </p>
         )}
-        {recipe.custom && base && (
+        {recipe.custom && recipe.baseId && base && (
           <Link to={`/recipes/${base.id}`} className="custom-hint" style={{ textDecoration: 'none' }}>
             <span style={{ flex: 1 }}>
               원래 레시피 <b>{base.name}</b>도 그대로 있어요
@@ -230,22 +230,22 @@ export function RecipeDetailScreen() {
             <span>영상이랑 재료가 다르면? 나만의 레시피로 따로 저장해 두면 둘 다 추천받을 수 있어요</span>
           </div>
         )}
-        {recipe.custom && override?.note?.trim() &&
-          (isUrl(override.note) ? (
-            <a href={override.note.trim()} target="_blank" rel="noreferrer" className="note-card">
+        {recipe.custom && recipe.note?.trim() &&
+          (isUrl(recipe.note) ? (
+            <a href={recipe.note.trim()} target="_blank" rel="noreferrer" className="note-card">
               <span style={{ width: 36, height: 36, borderRadius: 18, background: 'var(--ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
                 <PlayIcon size={16} />
               </span>
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <b style={{ fontSize: 14 }}>내가 참고한 영상</b>
-                <span className="row-sub">{override.note.trim()}</span>
+                <span className="row-sub">{recipe.note.trim()}</span>
               </span>
             </a>
           ) : (
             <div className="note-card">
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <b style={{ fontSize: 14 }}>내 메모</b>
-                <span style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{override.note}</span>
+                <span style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{recipe.note}</span>
               </span>
             </div>
           ))}
@@ -254,6 +254,11 @@ export function RecipeDetailScreen() {
           <h2 className="section-title" style={{ fontSize: 17 }}>
             만드는 법
           </h2>
+          {recipe.steps.length === 0 && (
+            <p className="subtitle" style={{ margin: 0 }}>
+              아직 적어 둔 순서가 없어요. 위의 "고치기"에서 추가할 수 있어요.
+            </p>
+          )}
           {recipe.steps.map((step, i) => (
             <div key={i} className="step">
               <span className="step-num">{i + 1}</span>

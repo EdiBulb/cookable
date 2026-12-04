@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import type { Recipe, RecipeOverride } from '../types'
+import type { MyRecipe, Recipe, RecipeOverride } from '../types'
 import { RECIPES, findRecipe } from '../data/recipes'
-import { applyOverride } from '../lib/custom'
+import { applyOverride, myToRecipe } from '../lib/custom'
 import { DEMO_FRESH, IS_DEMO } from '../lib/demo'
 
 /**
@@ -50,7 +50,42 @@ function read(): Overrides {
   }
 }
 
+/** 처음부터 직접 만든 레시피 (원래 레시피 없음) */
+const MINE_KEY = IS_DEMO ? 'cookable:mine:demo' : 'cookable:mine:v1'
+
+const DEMO_MINE: MyRecipe[] = [
+  {
+    id: 'mine-demo-1',
+    name: '자취방 김치 볶음 우동',
+    type: '면',
+    minutes: 15,
+    servings: 1,
+    ingredients: [
+      { name: '우동면', amount: '1봉' },
+      { name: '김치', amount: '한 줌' },
+      { name: '대파', amount: '1/3대' },
+      { name: '참치액', amount: '1큰술' },
+    ],
+    steps: ['우동면은 뜨거운 물에 30초 데쳐 풀어요.', '팬에 대파와 김치를 볶다가 우동면을 넣어요.', '참치액 한 숟가락으로 간을 맞춰요.'],
+    note: '참치액이 핵심',
+    createdAt: Date.now() - 2 * 864e5,
+    updatedAt: Date.now() - 2 * 864e5,
+  },
+]
+
+function readMine(): MyRecipe[] {
+  try {
+    const raw = localStorage.getItem(MINE_KEY)
+    if (IS_DEMO && (DEMO_FRESH || !raw)) return DEMO_MINE
+    const parsed = raw ? (JSON.parse(raw) as MyRecipe[]) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 let current: Overrides = read()
+let mine: MyRecipe[] = readMine()
 let recipes: Recipe[] = compute()
 
 function compute(): Recipe[] {
@@ -61,7 +96,8 @@ function compute(): Recipe[] {
       if (!base) return []
       return [{ ...applyOverride(base, ov), id: customId(base.id), baseId: base.id }]
     })
-  return [...customs, ...RECIPES]
+  const created = [...mine].sort((a, b) => b.updatedAt - a.updatedAt).map(myToRecipe)
+  return [...created, ...customs, ...RECIPES]
 }
 
 function emit(next: Overrides) {
@@ -75,7 +111,36 @@ function emit(next: Overrides) {
   listeners.forEach((l) => l())
 }
 
-if (IS_DEMO && DEMO_FRESH) emit(current)
+function emitMine(next: MyRecipe[]) {
+  mine = next
+  recipes = compute()
+  try {
+    localStorage.setItem(MINE_KEY, JSON.stringify(next))
+  } catch {
+    // 저장이 막힌 환경이면 메모리에서만
+  }
+  listeners.forEach((l) => l())
+}
+
+if (IS_DEMO && DEMO_FRESH) {
+  emit(current)
+  emitMine(mine)
+}
+
+/** 직접 만든 레시피 저장 (같은 id면 고치기) */
+export function saveMyRecipe(r: MyRecipe): void {
+  emitMine(mine.some((m) => m.id === r.id) ? mine.map((m) => (m.id === r.id ? r : m)) : [r, ...mine])
+}
+
+export function removeMyRecipe(id: string): void {
+  emitMine(mine.filter((m) => m.id !== id))
+}
+
+export function getMyRecipe(id: string): MyRecipe | undefined {
+  return mine.find((m) => m.id === id)
+}
+
+export const newMyRecipeId = () => `mine-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 export function saveOverride(ov: RecipeOverride): void {
   emit({ ...current, [ov.baseId]: ov })

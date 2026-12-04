@@ -8,7 +8,9 @@ const squash = (s: string) => s.replace(/\s+/g, '')
 export function catalogMatch(raw: string): string | undefined {
   const name = raw.trim()
   if (!name) return undefined
-  return searchCatalog(name, 6, normalize).find((c) => squash(c.name) === squash(name) || c.name === normalize(name))?.name
+  const found = searchCatalog(name, 6, normalize)
+  // 목록에 똑같은 이름이 있으면 그걸 먼저 (즉석밥은 쌀이 아니라 즉석밥), 없으면 별칭 (달걀 → 계란)
+  return (found.find((c) => squash(c.name) === squash(name)) ?? found.find((c) => c.name === normalize(name)))?.name
 }
 
 export interface MultiToken {

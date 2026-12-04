@@ -7,7 +7,7 @@ import { PencilIcon } from '../components/icons'
 import { matchRecipe, ownedSet, recommend, searchRecipes, type Match } from '../lib/recommend'
 import { useKitchen } from '../store/KitchenContext'
 import type { RecipeType } from '../types'
-import { CheckIcon, ChevronIcon, GridIcon, ListIcon, SearchIcon } from '../components/icons'
+import { CheckIcon, ChevronIcon, GridIcon, ListIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { RecipeThumb, recipePhoto } from '../components/RecipeThumb'
 import { dayLabel, urgencyOf, urgentItems } from '../lib/expiry'
 import { blockedBy, dietSummary, isDietActive, isLight, isMild } from '../lib/diet'
@@ -288,7 +288,7 @@ export function RecipesScreen() {
             </>
           )}
         </section>
-      ) : emptyFridge ? (
+      ) : emptyFridge && mode === 'all' ? (
         <div className="empty-state">
           <p>
             냉장고에 있는 재료를 넣으면
@@ -299,6 +299,19 @@ export function RecipesScreen() {
             재료 넣기
           </Link>
           <p style={{ fontSize: 12 }}>먹고 싶은 요리가 있다면 위에서 검색해 보세요</p>
+          <div className="pills" style={{ justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+            <button type="button" className="pill pill--mine" onClick={() => toggleMode('mine')}>
+              <PencilIcon size={14} />
+              나만의 레시피{mine.length > 0 ? ` ${mine.length}` : ''}
+            </button>
+            <button type="button" className="pill pill--mine" onClick={() => toggleMode('cooked')}>
+              <CheckIcon size={14} />
+              해먹은 요리{cooked.length > 0 ? ` ${cooked.length}` : ''}
+            </button>
+            <button type="button" className="pill pill--mine" onClick={() => toggleMode('wish')}>
+              해볼 요리{wishes.length > 0 ? ` ${wishes.length}` : ''}
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -385,12 +398,15 @@ export function RecipesScreen() {
                 <span className="count">{mine.length}개</span>
                 {mine.length > 0 && <ViewToggle view={view} onChange={setView} />}
               </div>
+              <Link to="/my-recipe/new" className="new-recipe-btn" onClick={() => track('my_recipe_new_open')}>
+                <PlusIcon size={18} />새 레시피 직접 만들기
+              </Link>
               {mine.length === 0 ? (
                 <div className="empty-state">
                   <p>
                     아직 나만의 레시피가 없어요.
                     <br />
-                    레시피를 열고 "나만의 레시피 만들기"를 눌러 보세요.
+                    위에서 처음부터 만들거나, 레시피를 열고 "나만의 레시피 만들기"로 고쳐 보세요.
                   </p>
                 </div>
               ) : (
