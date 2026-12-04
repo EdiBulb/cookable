@@ -6,7 +6,10 @@ import { useKitchen } from '../store/KitchenContext'
 import { CheckIcon, CloseIcon, PlusIcon } from '../components/icons'
 import { searchCatalog } from '../data/catalog'
 import { normalize } from '../lib/recommend'
-import { catalogMatch, keepUnknownBought, parseMulti, STARTER_BUYS, topFrequent } from '../lib/cartInput'
+import { catalogMatch, defaultChoice, parseMulti, STARTER_BUYS, topFrequent, unknownBought, type KeepChoice } from '../lib/cartInput'
+import { daysFromToday } from '../lib/expiry'
+import { getMyItems, rememberMyItems } from '../store/myItems'
+import { KeepSheet, type KeepAnswer } from '../components/KeepSheet'
 import { findCatalog } from '../data/catalog'
 import { useRecipes } from '../store/custom'
 import { useWishes } from '../store/wish'
@@ -26,6 +29,7 @@ export function CartScreen() {
   const [draft, setDraft] = useState('')
   const [unchecked, setUnchecked] = useState<Set<string>>(() => new Set())
   const [notice, setNotice] = useState<string | null>(null)
+  const [keepAsk, setKeepAsk] = useState<{ names: string[]; defaults: Record<string, KeepChoice> } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const noticeTimer = useRef<number | undefined>(undefined)
   const freq = useBuyFreq()
@@ -101,18 +105,31 @@ export function CartScreen() {
   const soon = state.fridge.filter((f) => f.level === 1 && !inCart.has(f.name))
   const bought = state.cart.filter((c) => c.done).length
 
-  const finish = () => {
-    track('shopping_finished', { count: bought })
+  /** 장보기를 끝낸다. answers = 재료 목록에 없는 이름마다 "주방에 넣을까요?"에 답한 것 */
+  const complete = (answers: KeepAnswer[]) => {
+    const kept = answers.filter((a) => a.keep)
+    track('shopping_finished', { count: bought, asked: answers.length, kept: kept.length })
     recordBuys(state.cart.filter((c) => c.done && c.source !== 'manual').map((c) => c.name))
-    // 재료 목록에 없지만 레시피(나만의 레시피·해볼 요리 포함)에 쓰이는 건 냉장고로
-    const used = new Set([...recipes.flatMap((r) => r.ingredients.map((i) => normalize(i.name))), ...wishes.flatMap((w) => (w.ingredients ?? []).map(normalize))])
-    const keep = keepUnknownBought(
+    dispatch({ type: 'finishShopping', keep: kept.map(({ name, category, place }) => ({ name, category, place })) })
+    // 고른 날짜까지 먹는 것으로 (목록에 없는 재료는 앱이 보관 일수를 몰라서 직접 정해 둔다)
+    for (const a of kept) if (a.days !== null) dispatch({ type: 'setUseBy', name: a.name, useBy: daysFromToday(a.days) })
+    // 다음에 같은 이름을 사면 이번 답이 기본값
+    rememberMyItems(Object.fromEntries(answers.map(({ name, keep, category, place }) => [name, { keep, category, place }])))
+    setKeepAsk(null)
+    navigate('/kitchen')
+  }
+
+  const finish = () => {
+    // 재료 목록에도 내 주방에도 없는 이름은 주방에 넣을지 물어본다 (스카치필렛은 넣고, 비타민은 안 넣고)
+    const unknown = unknownBought(
       state.cart.filter((c) => c.done).map((c) => c.name),
-      used,
       (n) => Boolean(findCatalog(n) || state.fridge.some((f) => f.name === n)),
     )
-    dispatch({ type: 'finishShopping', keep })
-    navigate('/kitchen')
+    const used = new Set([...recipes.flatMap((r) => r.ingredients.map((i) => normalize(i.name))), ...wishes.flatMap((w) => (w.ingredients ?? []).map(normalize))])
+    const memory = getMyItems()
+    // 전부 지난번에 "안 넣기"로 답한 것이면 다시 묻지 않는다
+    if (unknown.every((n) => memory[n] && !memory[n].keep)) return complete([])
+    setKeepAsk({ names: unknown, defaults: Object.fromEntries(unknown.map((n) => [n, defaultChoice(n, memory[n], used)])) })
   }
 
   return (
@@ -340,6 +357,15 @@ export function CartScreen() {
             {bought > 0 ? `장보기 끝! 산 재료 ${bought}개 냉장고에 넣기` : '산 재료를 체크해 주세요'}
           </button>
         </div>
+      )}
+      {keepAsk && (
+        <KeepSheet
+          names={keepAsk.names}
+          defaults={keepAsk.defaults}
+          others={bought - keepAsk.names.length}
+          onConfirm={complete}
+          onClose={() => setKeepAsk(null)}
+        />
       )}
     </main>
   )

@@ -19,6 +19,7 @@ export const SYNC_KEYS = [
   'cookable:diet:v1',
   'cookable:buyfreq:v1',
   'cookable:plan:v1',
+  'cookable:myitems:v1',
 ] as const
 
 const MARK_USER = 'cookable:sync:user' // 이 기기가 마지막으로 맞춘 계정

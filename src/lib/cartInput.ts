@@ -59,17 +59,58 @@ export function topFrequent(freq: BuyFreq, exclude: Set<string>, limit = 8): str
 /** 기록이 없을 때 보여 줄 기본 장보기 재료 */
 export const STARTER_BUYS = ['계란', '우유', '대파', '양파', '두부', '라면', '김', '식빵']
 
-/** 재료 목록에 없는 이름의 보관 칸·종류 짐작 (양념류는 끝말로) */
+/** 종류를 고르면 기본으로 두는 칸 */
+export const PLACE_OF: Record<CatalogItem['category'], CatalogItem['place']> = {
+  protein: 'main',
+  veg: 'veg',
+  fruit: 'fruit',
+  sauce: 'pantry',
+  grain: 'pantry',
+  drink: 'door',
+  frozen: 'freezer',
+}
+
+/** 재료 목록에 없는 이름의 종류·보관 칸 짐작 (끝말로) */
 export function guessPlace(name: string): { category: CatalogItem['category']; place: CatalogItem['place'] } {
-  if (/(액|액젓|소스|간장|장|청|가루|기름|오일|식초|즙|시럽|드레싱|육수|스톡)$/.test(name)) return { category: 'sauce', place: 'pantry' }
-  if (/(면|국수|쌀|떡)$/.test(name)) return { category: 'grain', place: 'pantry' }
+  const n = name.replace(/\s/g, '')
+  const as = (category: CatalogItem['category']) => ({ category, place: PLACE_OF[category] })
+  if (/^냉동/.test(n)) return as('frozen')
+  if (/(액|액젓|소스|간장|장|청|가루|기름|오일|식초|즙|시럽|드레싱|육수|스톡)$/.test(n)) return as('sauce')
+  if (/(면|국수|쌀|떡|파스타|시리얼|오트밀)$/.test(n)) return as('grain')
+  if (/(필렛|스테이크|등심|안심|채끝|갈비|목살|삼겹살|고기|살|닭|오리|양고기|소시지|베이컨|햄|새우|연어|고등어|생선|회|조개|오징어|문어|계란|달걀)$/.test(n)) return as('protein')
+  if (/(우유|두유|주스|요거트|요구르트|치즈|버터|음료|맥주|와인|콜라|사이다|커피|탄산수)$/.test(n)) return as('drink')
+  if (/(사과|딸기|포도|귤|오렌지|바나나|키위|망고|수박|참외|복숭아|블루베리|체리|레몬|라임|아보카도)$/.test(n)) return as('fruit')
   return { category: 'veg', place: 'main' }
 }
 
-/**
- * 장보기를 끝낼 때, 재료 목록에 없지만 레시피에 재료로 쓰이는 것은 냉장고에 넣는다.
- * (예: 나만의 레시피에 직접 적은 "참치액") 생활용품(휴지)은 어떤 레시피에도 없으니 빠진다.
- */
-export function keepUnknownBought(bought: string[], usedInRecipes: Set<string>, isKnown: (name: string) => boolean): CatalogItem[] {
-  return bought.filter((n) => !isKnown(n) && usedInRecipes.has(normalize(n))).map((name) => ({ name, ...guessPlace(name) }))
+/** 먹는 게 아닌 것 같은 이름 (처음 물어볼 때 "안 넣기"를 기본으로) */
+const NOT_FOOD = /(휴지|티슈|세제|샴푸|린스|컨디셔너|바디워시|치약|칫솔|비누|비타민|영양제|유산균|오메가|약|밴드|건전지|봉투|봉지|랩|호일|수세미|행주|마스크|면도기|생리대|기저귀|로션|선크림|화장지|키친타월|종이컵|빨대|장갑)/
+
+export function looksLikeFood(name: string): boolean {
+  return !NOT_FOOD.test(name.replace(/\s/g, ''))
+}
+
+/** 목록에 없는 재료의 "보통" 보관 일수 짐작. null = 오래가서 날짜를 세지 않음 */
+export function shelfGuess(category: CatalogItem['category'], place: CatalogItem['place']): number | null {
+  if (place === 'freezer') return 60
+  if (place === 'pantry') return null
+  return { protein: 3, veg: 7, fruit: 7, drink: 10, sauce: 30, grain: 30, frozen: 60 }[category]
+}
+
+/** 장을 본 것 중 재료 목록에도 내 주방에도 없는 이름 (주방에 넣을지 물어볼 것) */
+export function unknownBought(bought: string[], isKnown: (name: string) => boolean): string[] {
+  return [...new Set(bought)].filter((n) => !isKnown(n))
+}
+
+/** 목록에 없는 이름을 주방에 넣을지, 넣는다면 어디에 (지난번에 고른 것을 기억) */
+export interface KeepChoice {
+  keep: boolean
+  category: CatalogItem['category']
+  place: CatalogItem['place']
+}
+
+/** 처음 보는 이름의 기본값: 지난번 선택 → 레시피에 쓰이는 이름이면 넣기 → 먹는 것 같으면 넣기 */
+export function defaultChoice(name: string, remembered: KeepChoice | undefined, usedInRecipes: Set<string>): KeepChoice {
+  if (remembered) return remembered
+  return { keep: usedInRecipes.has(normalize(name)) || looksLikeFood(name), ...guessPlace(name) }
 }
