@@ -18,6 +18,7 @@ export const SYNC_KEYS = [
   'cookable:wish:v1',
   'cookable:diet:v1',
   'cookable:buyfreq:v1',
+  'cookable:plan:v1',
 ] as const
 
 const MARK_USER = 'cookable:sync:user' // 이 기기가 마지막으로 맞춘 계정
@@ -59,6 +60,8 @@ export function hasMeaningfulData(snap: Snapshot): boolean {
     const list = parse(k)
     if (Array.isArray(list) && list.length > 0) return true
   }
+  const plan = parse('cookable:plan:v1') as { slots?: unknown[] } | null
+  if (plan && (plan.slots?.length ?? 0) > 0) return true
   return false
 }
 

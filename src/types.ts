@@ -33,7 +33,7 @@ export interface FridgeItem {
   useBy?: number
 }
 
-export type CartSource = 'auto' | 'recipe' | 'wish' | 'manual'
+export type CartSource = 'auto' | 'recipe' | 'wish' | 'plan' | 'manual'
 
 export interface CartItem {
   id: string

@@ -14,6 +14,9 @@ import { getLogs, recordCook } from '../store/history'
 import { cookResult, lookupFrom, type CookResult } from '../lib/progress'
 import { urgentItems } from '../lib/expiry'
 import { CookDone } from '../components/CookDone'
+import { PlanAddSheet } from '../components/PlanAddSheet'
+import { getPlan, setPlanSlots } from '../store/plan'
+import { markCooked } from '../lib/plan'
 import { addWish, completeWish, removeWish, useWishes } from '../store/wish'
 import { blockedBy } from '../lib/diet'
 import { recipePhoto } from '../components/RecipeThumb'
@@ -34,6 +37,8 @@ export function RecipeDetailScreen() {
   const [saved, setSaved] = useState(false)
   const [done, setDone] = useState<{ result: CookResult; updated: boolean } | null>(null)
   const navigate = useNavigate()
+  const [planOpen, setPlanOpen] = useState(false)
+  const [planNote, setPlanNote] = useState<string | null>(null)
   const diet = useDiet()
   const wishes = useWishes()
   const wished = recipe ? wishes.find((w) => w.recipeId === recipe.id || w.name === recipe.name) : undefined
@@ -98,6 +103,8 @@ export function RecipeDetailScreen() {
       mastery: result.masteryAfter,
     })
     completeWish(recipe)
+    // 이번 주 식단에 있던 요리면 그 칸을 끝낸 것으로
+    setPlanSlots(markCooked(getPlan().slots, recipe))
     setSheetOpen(false)
     setSaved(true)
     setDone({ result, updated: changed.length > 0 })
@@ -137,6 +144,14 @@ export function RecipeDetailScreen() {
           >
             {wished ? '해볼 요리에 있어요' : '+ 해볼 요리에 넣기'}
           </button>
+          <button type="button" className="wish-toggle" style={{ marginLeft: 8 }} onClick={() => setPlanOpen(true)}>
+            + 이번 주 식단에 넣기
+          </button>
+          {planNote && (
+            <p className="note-good" style={{ marginTop: 10, textAlign: 'left' }}>
+              {planNote}에 넣었어요. <Link to="/plan">식단표 보기</Link>
+            </p>
+          )}
         </div>
 
         {blocked.length > 0 && (
@@ -331,6 +346,18 @@ export function RecipeDetailScreen() {
             저장하기
           </button>
         </BottomSheet>
+      )}
+
+      {planOpen && (
+        <PlanAddSheet
+          recipe={recipe}
+          byId={new Map(all.map((r) => [r.id, r]))}
+          onDone={(label) => {
+            setPlanOpen(false)
+            setPlanNote(label)
+          }}
+          onClose={() => setPlanOpen(false)}
+        />
       )}
 
       {done && (

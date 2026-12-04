@@ -18,6 +18,9 @@ import { useWishes } from '../store/wish'
 import { TodayPick } from '../components/TodayPick'
 import { demoteRecent, type PickContext } from '../lib/pick'
 import { lookupFrom } from '../lib/progress'
+import { PlanToday } from '../components/PlanToday'
+import { usePlan } from '../store/plan'
+import { todayNext, weekOf } from '../lib/plan'
 
 /** 레시피 카드 한 장: 부족한 재료가 있으면 바로 장바구니에 담을 수 있다 */
 function RecipeCard({ match, blocked = [] }: { match: Match; blocked?: string[] }) {
@@ -190,6 +193,9 @@ export function RecipesScreen() {
   // 추천 1개를 먼저 보여 주고, 전체 목록은 접어 둔다 (고르는 부담 줄이기)
   const [showAllCook, setShowAllCook] = useState(false)
   const listRef = useRef<HTMLElement>(null)
+  const plan = usePlan()
+  // 오늘 식단이 있어도 "다른 거"를 누르면 이번엔 추천을 보여 준다
+  const [skipPlan, setSkipPlan] = useState(false)
   const [showAllMore, setShowAllMore] = useState(false)
   const previewCount = view === 'tile' ? 6 : 5 // 타일은 3열이라 두 줄을 꽉 채우는 6개
   const setView = (v: RecipeView) => {
@@ -212,6 +218,10 @@ export function RecipesScreen() {
     .map((r) => ({ m: matchRecipe(r, owned), blocked: blockedBy(r, diet) }))
   const cooked = summarize(history)
   const byId = new Map(recipes.map((r) => [r.id, r]))
+  const planned = todayNext(plan.slots)
+  const plannedRecipe = planned?.recipeId ? byId.get(planned.recipeId) : undefined
+  const thisWeek = new Set(weekOf(Date.now()))
+  const plannedCount = plan.slots.filter((s) => thisWeek.has(s.date)).length
   const toggleMode = (m: 'mine' | 'cooked' | 'wish') => {
     const next = mode === m ? 'all' : m
     setMode(next)
@@ -329,7 +339,26 @@ export function RecipesScreen() {
         </div>
       ) : (
         <>
-          {mode === 'all' && canCook.length > 0 && <TodayPick key={`${type}-${light}-${mild}`} canCook={canCook} ctx={pickCtx} onShowAll={openAll} />}
+          {mode === 'all' && planned && plannedRecipe && !skipPlan ? (
+            <PlanToday
+              slot={planned}
+              recipe={plannedRecipe}
+              missing={matchRecipe(plannedRecipe, owned).missing}
+              onOther={() => {
+                setSkipPlan(true)
+                track('plan_home_skip')
+              }}
+            />
+          ) : (
+            mode === 'all' && canCook.length > 0 && <TodayPick key={`${type}-${light}-${mild}`} canCook={canCook} ctx={pickCtx} onShowAll={openAll} />
+          )}
+          {mode === 'all' && (
+            <Link to="/plan" className="fold-row" style={{ textDecoration: 'none' }} onClick={() => track('plan_open', { where: 'home', planned: plannedCount })}>
+              이번 주 식단
+              <span className="count">{plannedCount > 0 ? `${plannedCount}끼 정했어요` : '짜 보기'}</span>
+              <ChevronIcon style={{ flex: 'none', color: 'var(--muted)' }} />
+            </Link>
+          )}
           {eatFirst.length > 0 && (
             <section className="eat-first" aria-label="먼저 먹어야 할 재료">
               <p className="eat-first-title">먼저 먹어야 해요</p>
